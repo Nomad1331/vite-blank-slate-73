@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { ReactFlow, Background, Controls, MiniMap, Node, Edge, NodeTypes } from "@xyflow/react";
+import { ReactFlow, Background, Controls, MiniMap, Node, Edge, NodeTypes, useNodesState, useEdgesState } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Button } from "@/components/ui/button";
 import { Network, Plus, List, LogOut, User, Loader2 } from "lucide-react";
@@ -77,21 +77,27 @@ const NetworkMap = () => {
     });
   }, [fetchClaims]);
 
-  // Generate nodes and edges from theories
-  const { nodes, edges } = useMemo(() => {
-    if (!theories || theories.length === 0) {
-      return { nodes: [], edges: [] };
-    }
+  // Nodes state (draggable)
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
 
-    // Simple circular layout for now
+  // Initialize or sync nodes when theories change (preserve positions)
+  useEffect(() => {
+    if (!theories) return;
+
     const radius = 300;
     const centerX = 400;
     const centerY = 300;
+    const existingPositions = new Map(nodes.map(n => [n.id, n.position]));
 
-    const theoryNodes: Node[] = theories.map((theory, index) => {
-      const angle = (index / theories.length) * 2 * Math.PI;
+    const nextNodes: Node[] = theories.map((theory, index) => {
+      const angle = (index / Math.max(theories.length, 1)) * 2 * Math.PI;
+      const pos = existingPositions.get(theory.id) || {
+        x: centerX + radius * Math.cos(angle),
+        y: centerY + radius * Math.sin(angle),
+      };
       const isExpanded = expandedNodes.has(theory.id);
-      
+
       return {
         id: theory.id,
         data: {
@@ -101,39 +107,64 @@ const NetworkMap = () => {
           isExpanded,
           onToggle: () => toggleNode(theory.id),
           id: theory.id,
-        },
-        position: {
-          x: centerX + radius * Math.cos(angle),
-          y: centerY + radius * Math.sin(angle),
-        },
+        } as TheoryNodeData,
+        position: pos,
         type: "theory",
         draggable: true,
-      };
+      } as Node;
     });
 
-    // Generate edges from theory_connections
-    const theoryEdges: Edge[] = connections
-      .filter(conn => 
-        theories.some(t => t.id === conn.theory_a_id) && 
-        theories.some(t => t.id === conn.theory_b_id)
-      )
-      .map(conn => {
-        const strength = conn.connection_strength / 100; // Convert from 0-100 to 0-1
+    setNodes(nextNodes);
+  }, [theories]);
+
+  // Update node data when expansion or claims change (keep positions)
+  useEffect(() => {
+    if (!theories) return;
+    setNodes(prev =>
+      prev.map(n => {
+        const t = theories.find(t => t.id === n.id);
+        if (!t) return n;
+        return {
+          ...n,
+          data: {
+            ...(n.data as any),
+            label: t.title,
+            connectionCount: t.connection_count || 0,
+            claims: theoryClaims[t.id] || [],
+            isExpanded: expandedNodes.has(t.id),
+            onToggle: () => toggleNode(t.id),
+            id: t.id,
+          } as TheoryNodeData,
+        };
+      })
+    );
+  }, [expandedNodes, theoryClaims, theories, toggleNode, setNodes]);
+
+  // Sync edges from connections
+  useEffect(() => {
+    if (!theories || !connections) {
+      setEdges([]);
+      return;
+    }
+    const theoryIds = new Set(theories.map(t => t.id));
+    const nextEdges: Edge[] = connections
+      .filter((conn: any) => theoryIds.has(conn.theory_a_id) && theoryIds.has(conn.theory_b_id))
+      .map((conn: any) => {
+        const strength = conn.connection_strength / 100;
         return {
           id: conn.id,
           source: conn.theory_a_id,
           target: conn.theory_b_id,
-          type: 'smoothstep',
+          type: "smoothstep",
           style: {
             stroke: `hsl(var(--primary))`,
-            strokeWidth: 1 + (strength * 3),
-            opacity: 0.3 + (strength * 0.5),
+            strokeWidth: 1 + strength * 3,
+            opacity: 0.3 + strength * 0.5,
           },
-        };
+        } as Edge;
       });
-
-    return { nodes: theoryNodes, edges: theoryEdges };
-  }, [theories, expandedNodes, theoryClaims, toggleNode, connections]);
+    setEdges(nextEdges);
+  }, [connections, theories, setEdges]);
 
   return (
     <div className="h-screen w-full bg-background flex flex-col">
@@ -229,6 +260,8 @@ const NetworkMap = () => {
             nodesDraggable={true}
             nodesConnectable={false}
             elementsSelectable={true}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
             fitView
             className="bg-background"
             defaultEdgeOptions={{
