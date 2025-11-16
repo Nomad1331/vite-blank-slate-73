@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useRef } from "react";
 import { Handle, Position, NodeProps } from "@xyflow/react";
 import { ChevronDown, ChevronUp, Info } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -16,6 +16,7 @@ export interface TheoryNodeData extends Record<string, unknown> {
 const TheoryNode = memo(({ data }: NodeProps) => {
   const { label, connectionCount, claims = [], isExpanded, onToggle, id } = data as TheoryNodeData;
   const navigate = useNavigate();
+  const clickRef = useRef<{ x: number; y: number; time: number } | null>(null);
 
   return (
     <div
@@ -23,6 +24,23 @@ const TheoryNode = memo(({ data }: NodeProps) => {
       style={{
         minWidth: isExpanded ? "300px" : "180px",
         maxWidth: isExpanded ? "400px" : "180px",
+      }}
+      onMouseDown={(e) => {
+        // record pointer start to distinguish click from drag
+        clickRef.current = { x: e.clientX, y: e.clientY, time: Date.now() };
+      }}
+      onMouseUp={(e) => {
+        if (!clickRef.current) return;
+        const { x, y, time } = clickRef.current;
+        const dx = e.clientX - x;
+        const dy = e.clientY - y;
+        const dist = Math.hypot(dx, dy);
+        const dt = Date.now() - time;
+        clickRef.current = null;
+        // Treat as click (not drag) if small movement and quick
+        if (dist < 5 && dt < 300) {
+          onToggle();
+        }
       }}
     >
       <Handle type="target" position={Position.Top} className="opacity-0" />
