@@ -227,8 +227,13 @@ const NetworkMap = () => {
             edges={edges}
             nodeTypes={nodeTypes}
             nodesDraggable={true}
+            nodesConnectable={false}
+            elementsSelectable={true}
             fitView
             className="bg-background"
+            defaultEdgeOptions={{
+              type: 'smoothstep',
+            }}
           >
             <Background color="hsl(var(--border))" gap={16} />
             <Controls className="bg-card border-border" />

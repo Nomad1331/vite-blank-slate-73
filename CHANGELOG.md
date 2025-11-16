@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.15] - 2025-11-16
+
+### Fixed
+- Theory node dragging on network map - added proper cursor states (grab/grabbing) and ReactFlow configuration
+- Theory node expand/collapse functionality - ensured click handlers work correctly with nodrag/nopan classes
+- ReactFlow configuration - added nodesConnectable and elementsSelectable for better interaction
+
 ## [0.7.14] - 2025-11-16
 
 ### Fixed
