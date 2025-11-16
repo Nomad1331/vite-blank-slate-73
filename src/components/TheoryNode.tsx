@@ -19,7 +19,7 @@ const TheoryNode = memo(({ data }: NodeProps) => {
 
   return (
     <div
-      className="bg-card border border-primary rounded-lg shadow-lg transition-all duration-300"
+      className="bg-card border border-primary rounded-lg shadow-lg transition-all duration-300 cursor-grab active:cursor-grabbing"
       style={{
         minWidth: isExpanded ? "300px" : "180px",
         maxWidth: isExpanded ? "400px" : "180px",
