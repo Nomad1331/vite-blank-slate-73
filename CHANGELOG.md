@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.16] - 2025-11-16
+
+### Fixed
+- Theory node expand/collapse now works with left click (removed conflicting mouse event handlers)
+- Simplified click detection to work with ReactFlow's drag system properly
+
 ## [0.7.15] - 2025-11-16
 
 ### Fixed
