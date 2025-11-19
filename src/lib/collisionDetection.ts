@@ -114,14 +114,14 @@ export function resolveNodeCollisions(
 export function getMinDistance(node1Type: string, node2Type: string): number {
   // Theory to theory: larger spacing
   if (node1Type === "theory" && node2Type === "theory") {
-    return 300;
+    return 400;
   }
   // Claim to claim: medium spacing
   if (node1Type === "claim" && node2Type === "claim") {
-    return 180;
+    return 250;
   }
   // Theory to claim: smaller spacing (they're meant to be connected)
-  return 200;
+  return 280;
 }
 
 /**
