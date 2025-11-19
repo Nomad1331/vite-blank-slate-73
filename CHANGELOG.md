@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.17] - 2025-11-16
+
+### Changed
+- Claims now appear as separate nodes in the network map when a theory is expanded
+- Created hierarchical sub-network visualization with claim nodes connected to parent theory
+- Claim nodes are positioned in a radial pattern around their parent theory
+- Added ClaimNode component for displaying individual claims as network nodes
+
 ## [0.7.16] - 2025-11-16
 
 ### Fixed
