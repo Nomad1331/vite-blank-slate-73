@@ -121,7 +121,11 @@ const NetworkMap = () => {
       if (expandedNodes.has(theory.id) && theoryClaims[theory.id]) {
         const claims = theoryClaims[theory.id];
         const parentPos = existingPositions.get(theory.id) || { x: centerX, y: centerY };
-        const claimRadius = 150;
+        
+        // Dynamic radius based on number of claims to prevent overlaps
+        // More claims = larger radius to maintain spacing
+        const baseRadius = 200;
+        const claimRadius = Math.max(baseRadius, claims.length * 40);
         
         claims.forEach((claim, idx) => {
           const claimId = `${theory.id}-claim-${idx}`;
