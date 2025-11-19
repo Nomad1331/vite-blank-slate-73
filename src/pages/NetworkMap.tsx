@@ -125,8 +125,8 @@ const NetworkMap = () => {
         
         // Dynamic radius based on number of claims to prevent overlaps
         // More claims = larger radius to maintain spacing
-        const baseRadius = 300;
-        const claimRadius = Math.max(baseRadius, claims.length * 60);
+        const baseRadius = 350;
+        const claimRadius = Math.max(baseRadius, claims.length * 70);
         
         claims.forEach((claim, idx) => {
           const claimId = `${theory.id}-claim-${idx}`;
@@ -151,7 +151,7 @@ const NetworkMap = () => {
     });
 
     // Apply collision detection to prevent overlaps
-    const nodesWithoutCollisions = resolveNodeCollisionsSmartly(nextNodes, 15);
+    const nodesWithoutCollisions = resolveNodeCollisionsSmartly(nextNodes, 25);
     setNodes(nodesWithoutCollisions);
   }, [theories, expandedNodes, theoryClaims]);
 
