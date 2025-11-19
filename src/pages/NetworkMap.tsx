@@ -9,6 +9,7 @@ import { useTheories } from "@/hooks/useTheories";
 import { supabase } from "@/integrations/supabase/client";
 import TheoryNode, { TheoryNodeData } from "@/components/TheoryNode";
 import ClaimNode, { ClaimNodeData } from "@/components/ClaimNode";
+import { resolveNodeCollisionsSmartly } from "@/lib/collisionDetection";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -149,7 +150,9 @@ const NetworkMap = () => {
       }
     });
 
-    setNodes(nextNodes);
+    // Apply collision detection to prevent overlaps
+    const nodesWithoutCollisions = resolveNodeCollisionsSmartly(nextNodes, 15);
+    setNodes(nodesWithoutCollisions);
   }, [theories, expandedNodes, theoryClaims]);
 
 
