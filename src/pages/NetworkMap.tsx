@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTheories } from "@/hooks/useTheories";
 import { supabase } from "@/integrations/supabase/client";
 import TheoryNode, { TheoryNodeData } from "@/components/TheoryNode";
+import ClaimNode, { ClaimNodeData } from "@/components/ClaimNode";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +19,7 @@ import {
 // Define nodeTypes outside component to prevent recreation
 const nodeTypes: NodeTypes = {
   theory: TheoryNode,
+  claim: ClaimNode,
 };
 
 const NetworkMap = () => {
@@ -114,33 +116,40 @@ const NetworkMap = () => {
       } as Node;
     });
 
+    // Add claim nodes for expanded theories
+    theories.forEach((theory) => {
+      if (expandedNodes.has(theory.id) && theoryClaims[theory.id]) {
+        const claims = theoryClaims[theory.id];
+        const parentPos = existingPositions.get(theory.id) || { x: centerX, y: centerY };
+        const claimRadius = 150;
+        
+        claims.forEach((claim, idx) => {
+          const claimId = `${theory.id}-claim-${idx}`;
+          const angle = (idx / claims.length) * 2 * Math.PI - Math.PI / 2;
+          const pos = existingPositions.get(claimId) || {
+            x: parentPos.x + claimRadius * Math.cos(angle),
+            y: parentPos.y + claimRadius * Math.sin(angle),
+          };
+
+          nextNodes.push({
+            id: claimId,
+            data: {
+              label: claim,
+              parentId: theory.id,
+            } as ClaimNodeData,
+            position: pos,
+            type: "claim",
+            draggable: true,
+          } as Node);
+        });
+      }
+    });
+
     setNodes(nextNodes);
-  }, [theories]);
+  }, [theories, expandedNodes, theoryClaims]);
 
-  // Update node data when expansion or claims change (keep positions)
-  useEffect(() => {
-    if (!theories) return;
-    setNodes(prev =>
-      prev.map(n => {
-        const t = theories.find(t => t.id === n.id);
-        if (!t) return n;
-        return {
-          ...n,
-          data: {
-            ...(n.data as any),
-            label: t.title,
-            connectionCount: t.connection_count || 0,
-            claims: theoryClaims[t.id] || [],
-            isExpanded: expandedNodes.has(t.id),
-            onToggle: () => toggleNode(t.id),
-            id: t.id,
-          } as TheoryNodeData,
-        };
-      })
-    );
-  }, [expandedNodes, theoryClaims, theories, toggleNode, setNodes]);
 
-  // Sync edges from connections
+  // Sync edges from connections and add claim edges
   useEffect(() => {
     if (!theories || !connections) {
       setEdges([]);
@@ -163,8 +172,29 @@ const NetworkMap = () => {
           },
         } as Edge;
       });
+
+    // Add edges from theories to their claims
+    theories.forEach((theory) => {
+      if (expandedNodes.has(theory.id) && theoryClaims[theory.id]) {
+        theoryClaims[theory.id].forEach((_, idx) => {
+          const claimId = `${theory.id}-claim-${idx}`;
+          nextEdges.push({
+            id: `edge-${claimId}`,
+            source: theory.id,
+            target: claimId,
+            type: "smoothstep",
+            style: {
+              stroke: `hsl(var(--primary) / 0.4)`,
+              strokeWidth: 1.5,
+              strokeDasharray: "5,5",
+            },
+          } as Edge);
+        });
+      }
+    });
+
     setEdges(nextEdges);
-  }, [connections, theories, setEdges]);
+  }, [connections, theories, expandedNodes, theoryClaims, setEdges]);
 
   return (
     <div className="h-screen w-full bg-background flex flex-col">

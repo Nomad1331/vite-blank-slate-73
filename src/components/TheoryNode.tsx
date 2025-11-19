@@ -69,21 +69,8 @@ const TheoryNode = memo(({ data }: NodeProps) => {
         
         <p className="text-xs text-muted-foreground">
           {connectionCount} connections
+          {isExpanded && claims.length > 0 && ` • ${claims.length} claims`}
         </p>
-
-        {isExpanded && claims.length > 0 && (
-          <div className="mt-3 pt-3 border-t border-border space-y-2">
-            <p className="text-xs font-medium text-primary">Claims:</p>
-            <ul className="space-y-1.5">
-              {claims.map((claim, index) => (
-                <li key={index} className="text-xs text-muted-foreground flex gap-2">
-                  <span className="text-primary flex-shrink-0">•</span>
-                  <span className="line-clamp-3">{claim}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </div>
 
       <Handle type="source" position={Position.Bottom} className="opacity-0" />
