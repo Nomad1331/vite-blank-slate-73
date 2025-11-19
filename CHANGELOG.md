@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.18] - 2025-11-16
+
+### Added
+- Smart collision detection system that dynamically adjusts node positions to prevent overlaps
+- Different minimum distances for theory-to-theory, claim-to-claim, and theory-to-claim node pairs
+- Iterative collision resolution algorithm that handles complex overlap scenarios
+
+### Changed
+- Nodes now automatically reposition to maintain minimum spacing and prevent visual overlaps
+
 ## [0.7.17] - 2025-11-16
 
 ### Changed
