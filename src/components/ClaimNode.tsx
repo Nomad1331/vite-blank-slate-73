@@ -4,17 +4,26 @@ import { Handle, Position, NodeProps } from "@xyflow/react";
 export interface ClaimNodeData extends Record<string, unknown> {
   label: string;
   parentId: string;
+  color?: string;
+  isHovered?: boolean;
+  onHover?: (hovered: boolean) => void;
 }
 
 const ClaimNode = memo(({ data }: NodeProps) => {
-  const { label } = data as ClaimNodeData;
+  const { label, color, isHovered, onHover } = data as ClaimNodeData;
 
   return (
     <div
-      className="bg-secondary/80 border border-primary/40 rounded-md shadow-md transition-all duration-300 backdrop-blur-sm"
+      className="rounded-md shadow-md transition-all duration-300 backdrop-blur-sm cursor-pointer"
       style={{
         maxWidth: "220px",
+        backgroundColor: `hsl(${color || '220 70% 55%'} / ${isHovered ? 0.25 : 0.12})`,
+        borderWidth: isHovered ? '2px' : '1.5px',
+        borderColor: `hsl(${color || '220 70% 55%'} / ${isHovered ? 0.8 : 0.4})`,
+        opacity: isHovered ? 1 : 0.9,
       }}
+      onMouseEnter={() => onHover?.(true)}
+      onMouseLeave={() => onHover?.(false)}
     >
       <Handle type="target" position={Position.Top} className="opacity-0" />
       
