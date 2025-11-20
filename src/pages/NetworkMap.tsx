@@ -17,6 +17,20 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+// Color palette for theories - distinct, accessible colors
+const COLOR_PALETTE = [
+  "220 70% 55%",  // Blue
+  "142 70% 45%",  // Green
+  "280 65% 60%",  // Purple
+  "25 95% 53%",   // Orange
+  "340 75% 55%",  // Pink
+  "180 60% 45%",  // Cyan
+  "45 93% 47%",   // Yellow
+  "0 70% 50%",    // Red
+  "160 60% 45%",  // Teal
+  "270 60% 55%",  // Violet
+];
+
 // Define nodeTypes outside component to prevent recreation
 const nodeTypes: NodeTypes = {
   theory: TheoryNode,
@@ -30,6 +44,14 @@ const NetworkMap = () => {
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [theoryClaims, setTheoryClaims] = useState<Record<string, string[]>>({});
   const [connections, setConnections] = useState<any[]>([]);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+
+  // Get color for a theory based on its index
+  const getTheoryColor = useCallback((theoryId: string) => {
+    if (!theories) return COLOR_PALETTE[0];
+    const index = theories.findIndex(t => t.id === theoryId);
+    return COLOR_PALETTE[index % COLOR_PALETTE.length];
+  }, [theories]);
 
   // Fetch connections for all theories
   useEffect(() => {
@@ -100,6 +122,7 @@ const NetworkMap = () => {
         y: centerY + radius * Math.sin(angle),
       };
       const isExpanded = expandedNodes.has(theory.id);
+      const theoryColor = getTheoryColor(theory.id);
 
       return {
         id: theory.id,
@@ -110,6 +133,9 @@ const NetworkMap = () => {
           isExpanded,
           onToggle: () => toggleNode(theory.id),
           id: theory.id,
+          color: theoryColor,
+          isHovered: hoveredNodeId === theory.id,
+          onHover: (hovered: boolean) => setHoveredNodeId(hovered ? theory.id : null),
         } as TheoryNodeData,
         position: pos,
         type: "theory",
@@ -135,12 +161,16 @@ const NetworkMap = () => {
             x: parentPos.x + claimRadius * Math.cos(angle),
             y: parentPos.y + claimRadius * Math.sin(angle),
           };
+          const theoryColor = getTheoryColor(theory.id);
 
           nextNodes.push({
             id: claimId,
             data: {
               label: claim,
               parentId: theory.id,
+              color: theoryColor,
+              isHovered: hoveredNodeId === claimId || hoveredNodeId === theory.id,
+              onHover: (hovered: boolean) => setHoveredNodeId(hovered ? theory.id : null),
             } as ClaimNodeData,
             position: pos,
             type: "claim",
@@ -183,6 +213,10 @@ const NetworkMap = () => {
     // Add edges from theories to their claims
     theories.forEach((theory) => {
       if (expandedNodes.has(theory.id) && theoryClaims[theory.id]) {
+        const theoryColor = getTheoryColor(theory.id);
+        const isHighlighted = hoveredNodeId === theory.id || 
+          theoryClaims[theory.id].some((_, idx) => hoveredNodeId === `${theory.id}-claim-${idx}`);
+        
         theoryClaims[theory.id].forEach((_, idx) => {
           const claimId = `${theory.id}-claim-${idx}`;
           nextEdges.push({
@@ -191,8 +225,8 @@ const NetworkMap = () => {
             target: claimId,
             type: "smoothstep",
             style: {
-              stroke: `hsl(var(--primary) / 0.4)`,
-              strokeWidth: 1.5,
+              stroke: `hsl(${theoryColor} / ${isHighlighted ? 0.8 : 0.4})`,
+              strokeWidth: isHighlighted ? 3 : 2,
               strokeDasharray: "5,5",
             },
           } as Edge);
@@ -201,7 +235,7 @@ const NetworkMap = () => {
     });
 
     setEdges(nextEdges);
-  }, [connections, theories, expandedNodes, theoryClaims, setEdges]);
+  }, [connections, theories, expandedNodes, theoryClaims, setEdges, hoveredNodeId, getTheoryColor]);
 
   return (
     <div className="h-screen w-full bg-background flex flex-col">

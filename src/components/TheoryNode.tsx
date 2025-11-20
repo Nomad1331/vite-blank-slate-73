@@ -11,24 +11,32 @@ export interface TheoryNodeData extends Record<string, unknown> {
   isExpanded: boolean;
   onToggle: () => void;
   id: string;
+  color?: string;
+  isHovered?: boolean;
+  onHover?: (hovered: boolean) => void;
 }
 
 const TheoryNode = memo(({ data }: NodeProps) => {
-  const { label, connectionCount, claims = [], isExpanded, onToggle, id } = data as TheoryNodeData;
+  const { label, connectionCount, claims = [], isExpanded, onToggle, id, color, isHovered, onHover } = data as TheoryNodeData;
   const navigate = useNavigate();
 
   return (
     <div
-      className="bg-card border border-primary rounded-lg shadow-lg transition-all duration-300 cursor-pointer"
+      className="bg-card rounded-lg shadow-lg transition-all duration-300 cursor-pointer"
       style={{
         minWidth: isExpanded ? "300px" : "180px",
         maxWidth: isExpanded ? "400px" : "180px",
+        borderWidth: isHovered ? '3px' : '2px',
+        borderColor: `hsl(${color || '220 70% 55%'})`,
+        opacity: isHovered ? 1 : 0.9,
       }}
       onClick={(e) => {
         // Only toggle if clicking on the background (not buttons)
         if ((e.target as HTMLElement).closest('button')) return;
         onToggle();
       }}
+      onMouseEnter={() => onHover?.(true)}
+      onMouseLeave={() => onHover?.(false)}
     >
       <Handle type="target" position={Position.Top} className="opacity-0" />
       
@@ -49,7 +57,7 @@ const TheoryNode = memo(({ data }: NodeProps) => {
                 navigate(`/theory/${id}`);
               }}
             >
-              <Info className="h-4 w-4 text-primary" />
+              <Info className="h-4 w-4" style={{ color: `hsl(${color || '220 70% 55%'})` }} />
             </Button>
             <button
               className="p-0.5 hover:bg-accent rounded transition-colors"
@@ -59,7 +67,7 @@ const TheoryNode = memo(({ data }: NodeProps) => {
               }}
             >
               {isExpanded ? (
-                <ChevronUp className="h-4 w-4 text-primary" />
+                <ChevronUp className="h-4 w-4" style={{ color: `hsl(${color || '220 70% 55%'})` }} />
               ) : (
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />
               )}
