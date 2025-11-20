@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
-import { ReactFlow, Background, Controls, MiniMap, Node, Edge, NodeTypes, useNodesState, useEdgesState } from "@xyflow/react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { ReactFlow, Background, Controls, MiniMap, Node, Edge, NodeTypes, useNodesState, useEdgesState, OnNodeDrag } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Button } from "@/components/ui/button";
 import { Network, Plus, List, LogOut, User, Loader2 } from "lucide-react";
@@ -45,6 +45,7 @@ const NetworkMap = () => {
   const [theoryClaims, setTheoryClaims] = useState<Record<string, string[]>>({});
   const [connections, setConnections] = useState<any[]>([]);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const previousTheoryPositions = useRef<Map<string, { x: number; y: number }>>(new Map());
 
   // Get color for a theory based on its index
   const getTheoryColor = useCallback((theoryId: string) => {
@@ -105,6 +106,45 @@ const NetworkMap = () => {
   // Nodes state (draggable)
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+
+  // Handle parent-child dragging
+  const handleNodeDrag: OnNodeDrag = useCallback((event, node) => {
+    // Only handle theory nodes (parents)
+    if (node.type !== 'theory') return;
+
+    const previousPos = previousTheoryPositions.current.get(node.id);
+    if (!previousPos) return;
+
+    const deltaX = node.position.x - previousPos.x;
+    const deltaY = node.position.y - previousPos.y;
+
+    // Update all claim nodes belonging to this theory
+    setNodes((nds) =>
+      nds.map((n) => {
+        // Check if this is a claim node belonging to the dragged theory
+        if (n.type === 'claim' && n.id.startsWith(`${node.id}-claim-`)) {
+          return {
+            ...n,
+            position: {
+              x: n.position.x + deltaX,
+              y: n.position.y + deltaY,
+            },
+          };
+        }
+        return n;
+      })
+    );
+
+    // Update the previous position
+    previousTheoryPositions.current.set(node.id, { x: node.position.x, y: node.position.y });
+  }, [setNodes]);
+
+  const handleNodeDragStart: OnNodeDrag = useCallback((event, node) => {
+    // Track initial position when drag starts
+    if (node.type === 'theory') {
+      previousTheoryPositions.current.set(node.id, { x: node.position.x, y: node.position.y });
+    }
+  }, []);
 
   // Initialize or sync nodes when theories change (preserve positions)
   useEffect(() => {
@@ -183,6 +223,14 @@ const NetworkMap = () => {
     // Apply collision detection to prevent overlaps
     const nodesWithoutCollisions = resolveNodeCollisionsSmartly(nextNodes, 25);
     setNodes(nodesWithoutCollisions);
+
+    // Update previous positions for all theory nodes
+    theories.forEach((theory) => {
+      const node = nodesWithoutCollisions.find(n => n.id === theory.id);
+      if (node) {
+        previousTheoryPositions.current.set(theory.id, { x: node.position.x, y: node.position.y });
+      }
+    });
   }, [theories, expandedNodes, theoryClaims]);
 
 
@@ -333,6 +381,8 @@ const NetworkMap = () => {
             elementsSelectable={true}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
+            onNodeDrag={handleNodeDrag}
+            onNodeDragStart={handleNodeDragStart}
             fitView
             className="bg-background"
             defaultEdgeOptions={{
