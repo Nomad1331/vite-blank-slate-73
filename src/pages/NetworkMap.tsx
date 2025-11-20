@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { ReactFlow, Background, Controls, MiniMap, Node, Edge, NodeTypes, useNodesState, useEdgesState } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { useTheories } from "@/hooks/useTheories";
 import { supabase } from "@/integrations/supabase/client";
 import TheoryNode, { TheoryNodeData } from "@/components/TheoryNode";
 import ClaimNode, { ClaimNodeData } from "@/components/ClaimNode";
-import { resolveNodeCollisionsSmartly } from "@/lib/collisionDetection";
+import { forceSimulation, forceLink, forceManyBody, forceCenter, forceCollide } from "d3-force";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +30,7 @@ const NetworkMap = () => {
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [theoryClaims, setTheoryClaims] = useState<Record<string, string[]>>({});
   const [connections, setConnections] = useState<any[]>([]);
+  const simulationRef = useRef<any>(null);
 
   // Fetch connections for all theories
   useEffect(() => {
@@ -84,20 +85,18 @@ const NetworkMap = () => {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
 
-  // Initialize or sync nodes when theories change (preserve positions)
+  // Initialize or sync nodes when theories change using d3-force
   useEffect(() => {
     if (!theories) return;
 
-    const radius = 300;
     const centerX = 400;
     const centerY = 300;
     const existingPositions = new Map(nodes.map(n => [n.id, n.position]));
 
     const nextNodes: Node[] = theories.map((theory, index) => {
-      const angle = (index / Math.max(theories.length, 1)) * 2 * Math.PI;
       const pos = existingPositions.get(theory.id) || {
-        x: centerX + radius * Math.cos(angle),
-        y: centerY + radius * Math.sin(angle),
+        x: centerX + (Math.random() - 0.5) * 200,
+        y: centerY + (Math.random() - 0.5) * 200,
       };
       const isExpanded = expandedNodes.has(theory.id);
 
@@ -123,17 +122,12 @@ const NetworkMap = () => {
         const claims = theoryClaims[theory.id];
         const parentPos = existingPositions.get(theory.id) || { x: centerX, y: centerY };
         
-        // Dynamic radius based on number of claims to prevent overlaps
-        // More claims = larger radius to maintain spacing
-        const baseRadius = 350;
-        const claimRadius = Math.max(baseRadius, claims.length * 70);
-        
         claims.forEach((claim, idx) => {
           const claimId = `${theory.id}-claim-${idx}`;
           const angle = (idx / claims.length) * 2 * Math.PI - Math.PI / 2;
           const pos = existingPositions.get(claimId) || {
-            x: parentPos.x + claimRadius * Math.cos(angle),
-            y: parentPos.y + claimRadius * Math.sin(angle),
+            x: parentPos.x + 300 * Math.cos(angle),
+            y: parentPos.y + 300 * Math.sin(angle),
           };
 
           nextNodes.push({
@@ -150,10 +144,93 @@ const NetworkMap = () => {
       }
     });
 
-    // Apply collision detection to prevent overlaps
-    const nodesWithoutCollisions = resolveNodeCollisionsSmartly(nextNodes, 25);
-    setNodes(nodesWithoutCollisions);
-  }, [theories, expandedNodes, theoryClaims]);
+    // Stop previous simulation if exists
+    if (simulationRef.current) {
+      simulationRef.current.stop();
+    }
+
+    // Create simulation nodes with positions
+    const simNodes = nextNodes.map(n => ({
+      id: n.id,
+      x: n.position.x,
+      y: n.position.y,
+      type: n.type,
+      vx: 0,
+      vy: 0,
+    }));
+
+    // Create links for claims to their parent theories
+    const simLinks: any[] = [];
+    theories.forEach((theory) => {
+      if (expandedNodes.has(theory.id) && theoryClaims[theory.id]) {
+        theoryClaims[theory.id].forEach((_, idx) => {
+          const claimId = `${theory.id}-claim-${idx}`;
+          simLinks.push({
+            source: theory.id,
+            target: claimId,
+          });
+        });
+      }
+    });
+
+    // Add connection links
+    connections.forEach((conn: any) => {
+      const theoryIds = new Set(theories.map(t => t.id));
+      if (theoryIds.has(conn.theory_a_id) && theoryIds.has(conn.theory_b_id)) {
+        simLinks.push({
+          source: conn.theory_a_id,
+          target: conn.theory_b_id,
+        });
+      }
+    });
+
+    // Create force simulation
+    const simulation = forceSimulation(simNodes)
+      .force("link", forceLink(simLinks)
+        .id((d: any) => d.id)
+        .distance((link: any) => {
+          // Shorter distance for claim-theory links, longer for theory-theory
+          const sourceNode = simNodes.find(n => n.id === (typeof link.source === 'object' ? link.source.id : link.source));
+          const targetNode = simNodes.find(n => n.id === (typeof link.target === 'object' ? link.target.id : link.target));
+          if (sourceNode?.type === 'theory' && targetNode?.type === 'claim') return 300;
+          if (sourceNode?.type === 'claim' && targetNode?.type === 'theory') return 300;
+          return 200;
+        })
+        .strength(0.3)
+      )
+      .force("charge", forceManyBody()
+        .strength((d: any) => d.type === 'theory' ? -800 : -400)
+      )
+      .force("center", forceCenter(centerX, centerY).strength(0.05))
+      .force("collision", forceCollide()
+        .radius((d: any) => d.type === 'theory' ? 180 : 110)
+        .strength(0.9)
+      )
+      .alphaDecay(0.02)
+      .velocityDecay(0.4);
+
+    // Update node positions on each tick
+    simulation.on("tick", () => {
+      const updatedNodes = nextNodes.map(node => {
+        const simNode = simNodes.find(n => n.id === node.id);
+        if (simNode) {
+          return {
+            ...node,
+            position: { x: simNode.x!, y: simNode.y! },
+          };
+        }
+        return node;
+      });
+      setNodes(updatedNodes);
+    });
+
+    simulationRef.current = simulation;
+
+    // Cleanup on unmount
+    return () => {
+      simulation.stop();
+    };
+  }, [theories, expandedNodes, theoryClaims, connections]);
 
 
   // Sync edges from connections and add claim edges
