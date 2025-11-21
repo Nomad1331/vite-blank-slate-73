@@ -107,6 +107,22 @@ const NetworkMap = () => {
     });
   }, [fetchClaims]);
 
+  // Auto-expand parent nodes when searching for claims
+  useEffect(() => {
+    if (!searchQuery || !theories) return;
+    
+    theories.forEach(theory => {
+      if (theoryClaims[theory.id]) {
+        const hasMatchingClaim = theoryClaims[theory.id].some(
+          claim => claim.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+        if (hasMatchingClaim && !expandedNodes.has(theory.id)) {
+          setExpandedNodes(prev => new Set([...prev, theory.id]));
+        }
+      }
+    });
+  }, [searchQuery, theories, theoryClaims]);
+
   // Nodes state (draggable)
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
@@ -217,7 +233,12 @@ const NetworkMap = () => {
       };
       const isExpanded = expandedNodes.has(theory.id);
       const theoryColor = getTheoryColor(theory.id);
-      const matchesSearch = searchQuery ? theory.title.toLowerCase().includes(searchQuery.toLowerCase()) : false;
+      
+      // Check if theory or any of its claims match search
+      const theoryMatches = searchQuery ? theory.title.toLowerCase().includes(searchQuery.toLowerCase()) : false;
+      const claimMatches = searchQuery && theoryClaims[theory.id] 
+        ? theoryClaims[theory.id].some(claim => claim.toLowerCase().includes(searchQuery.toLowerCase()))
+        : false;
 
       return {
         id: theory.id,
@@ -229,13 +250,13 @@ const NetworkMap = () => {
           onToggle: () => toggleNode(theory.id),
           id: theory.id,
           color: theoryColor,
-          isHovered: hoveredNodeId === theory.id || matchesSearch,
+          isHovered: hoveredNodeId === theory.id || theoryMatches || claimMatches,
           onHover: (hovered: boolean) => setHoveredNodeId(hovered ? theory.id : null),
         } as TheoryNodeData,
         position: pos,
         type: "theory",
         draggable: true,
-        hidden: searchQuery ? !matchesSearch && !theoryClaims[theory.id]?.some(claim => claim.toLowerCase().includes(searchQuery.toLowerCase())) : false,
+        hidden: searchQuery ? !(theoryMatches || claimMatches) : false,
       } as Node;
     });
 
@@ -280,13 +301,22 @@ const NetworkMap = () => {
 
     // Apply collision detection to prevent overlaps
     const nodesWithoutCollisions = resolveNodeCollisionsSmartly(nextNodes, 25);
-    setNodes(nodesWithoutCollisions);
+    
+    // Ensure all nodes have proper initialization
+    const initializedNodes = nodesWithoutCollisions.map(node => ({
+      ...node,
+      draggable: node.draggable !== false,
+      selectable: true,
+      connectable: node.type === 'theory',
+    }));
+    
+    setNodes(initializedNodes);
 
     // Update previous positions for all theory nodes
     theories.forEach((theory) => {
-      const node = nodesWithoutCollisions.find(n => n.id === theory.id);
+      const node = initializedNodes.find(n => n.id === theory.id);
       if (node) {
-      previousTheoryPositions.current.set(theory.id, { x: node.position.x, y: node.position.y });
+        previousTheoryPositions.current.set(theory.id, { x: node.position.x, y: node.position.y });
       }
     });
   }, [theories, expandedNodes, theoryClaims, searchQuery, hoveredNodeId, getTheoryColor, toggleNode]);
