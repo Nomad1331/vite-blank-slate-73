@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { ReactFlow, Background, Controls, MiniMap, Node, Edge, NodeTypes, useNodesState, useEdgesState, OnNodeDrag } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Button } from "@/components/ui/button";
-import { Network, Plus, List, LogOut, User, Loader2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Network, Plus, List, LogOut, User, Loader2, Search, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheories } from "@/hooks/useTheories";
@@ -47,6 +48,8 @@ const NetworkMap = () => {
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const previousTheoryPositions = useRef<Map<string, { x: number; y: number }>>(new Map());
   const [isCreatingConnection, setIsCreatingConnection] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
 
   // Get color for a theory based on its index
   const getTheoryColor = useCallback((theoryId: string) => {
@@ -214,6 +217,7 @@ const NetworkMap = () => {
       };
       const isExpanded = expandedNodes.has(theory.id);
       const theoryColor = getTheoryColor(theory.id);
+      const matchesSearch = searchQuery ? theory.title.toLowerCase().includes(searchQuery.toLowerCase()) : false;
 
       return {
         id: theory.id,
@@ -225,12 +229,13 @@ const NetworkMap = () => {
           onToggle: () => toggleNode(theory.id),
           id: theory.id,
           color: theoryColor,
-          isHovered: hoveredNodeId === theory.id,
+          isHovered: hoveredNodeId === theory.id || matchesSearch,
           onHover: (hovered: boolean) => setHoveredNodeId(hovered ? theory.id : null),
         } as TheoryNodeData,
         position: pos,
         type: "theory",
         draggable: true,
+        hidden: searchQuery ? !matchesSearch && !theoryClaims[theory.id]?.some(claim => claim.toLowerCase().includes(searchQuery.toLowerCase())) : false,
       } as Node;
     });
 
@@ -253,6 +258,7 @@ const NetworkMap = () => {
             y: parentPos.y + claimRadius * Math.sin(angle),
           };
           const theoryColor = getTheoryColor(theory.id);
+          const matchesSearch = searchQuery ? claim.toLowerCase().includes(searchQuery.toLowerCase()) : false;
 
           nextNodes.push({
             id: claimId,
@@ -260,12 +266,13 @@ const NetworkMap = () => {
               label: claim,
               parentId: theory.id,
               color: theoryColor,
-              isHovered: hoveredNodeId === claimId || hoveredNodeId === theory.id,
+              isHovered: hoveredNodeId === claimId || hoveredNodeId === theory.id || matchesSearch,
               onHover: (hovered: boolean) => setHoveredNodeId(hovered ? theory.id : null),
             } as ClaimNodeData,
             position: pos,
             type: "claim",
             draggable: true,
+            hidden: searchQuery ? !matchesSearch : false,
           } as Node);
         });
       }
@@ -279,10 +286,10 @@ const NetworkMap = () => {
     theories.forEach((theory) => {
       const node = nodesWithoutCollisions.find(n => n.id === theory.id);
       if (node) {
-        previousTheoryPositions.current.set(theory.id, { x: node.position.x, y: node.position.y });
+      previousTheoryPositions.current.set(theory.id, { x: node.position.x, y: node.position.y });
       }
     });
-  }, [theories, expandedNodes, theoryClaims]);
+  }, [theories, expandedNodes, theoryClaims, searchQuery, hoveredNodeId, getTheoryColor, toggleNode]);
 
 
   // Sync edges from connections and add claim edges
@@ -437,6 +444,8 @@ const NetworkMap = () => {
             onConnect={handleConnect}
             fitView
             className="bg-background"
+            minZoom={0.01}
+            maxZoom={10}
             defaultEdgeOptions={{
               type: 'smoothstep',
             }}
@@ -452,6 +461,47 @@ const NetworkMap = () => {
               nodeColor="hsl(var(--primary))"
             />
           </ReactFlow>
+        )}
+        
+        {/* Search Box */}
+        {showSearch ? (
+          <div className="absolute bottom-6 left-6 bg-card border border-border rounded-lg shadow-lg p-3 w-80 z-10">
+            <div className="flex items-center gap-2">
+              <Search className="h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search theories and claims..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="flex-1 h-8 text-sm"
+                autoFocus
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setShowSearch(false);
+                  setSearchQuery("");
+                }}
+                className="h-8 w-8 p-0"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            {searchQuery && (
+              <div className="mt-2 text-xs text-muted-foreground">
+                Searching across all nodes...
+              </div>
+            )}
+          </div>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowSearch(true)}
+            className="absolute bottom-6 left-6 z-10 shadow-lg"
+          >
+            <Search className="h-4 w-4" />
+          </Button>
         )}
       </div>
     </div>

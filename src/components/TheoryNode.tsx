@@ -39,8 +39,21 @@ const TheoryNode = memo(({ data }: NodeProps) => {
       onMouseEnter={() => onHover?.(true)}
       onMouseLeave={() => onHover?.(false)}
     >
-      <Handle type="target" position={Position.Top} className="opacity-0" />
+      {/* Connection handles - visible connection points */}
+      <Handle
+        type="source"
+        position={Position.Right}
+        className="!w-3 !h-3 !border-2 !bg-background"
+        style={{ borderColor: `hsl(${color || '220 70% 55%'})` }}
+      />
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="!w-3 !h-3 !border-2 !bg-background"
+        style={{ borderColor: `hsl(${color || '220 70% 55%'})` }}
+      />
       
+
       <div className="p-3">
         <div className="flex items-start justify-between gap-2 mb-1">
           <h3 
@@ -82,7 +95,6 @@ const TheoryNode = memo(({ data }: NodeProps) => {
         </p>
       </div>
 
-      <Handle type="source" position={Position.Bottom} className="opacity-0" />
     </div>
   );
 });
