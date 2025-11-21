@@ -22,13 +22,14 @@ const TheoryNode = memo(({ data }: NodeProps) => {
 
   return (
     <div
-      className="bg-card rounded-lg shadow-lg transition-all duration-300 cursor-pointer"
+      className="bg-card rounded-lg transition-all duration-300 cursor-pointer relative"
       style={{
         minWidth: isExpanded ? "300px" : "180px",
         maxWidth: isExpanded ? "400px" : "180px",
         borderWidth: isHovered ? '3px' : '2px',
         borderColor: `hsl(${color || '220 70% 55%'})`,
-        opacity: isHovered ? 1 : 0.9,
+        opacity: isHovered ? 1 : 0.95,
+        boxShadow: `0 0 30px hsl(${color || '220 70% 55%'} / ${isHovered ? 0.6 : 0.4}), 0 0 60px hsl(${color || '220 70% 55%'} / ${isHovered ? 0.3 : 0.2})`,
       }}
       onClick={(e) => {
         // Only toggle if clicking on the background (not buttons)
