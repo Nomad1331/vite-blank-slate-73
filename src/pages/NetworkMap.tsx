@@ -46,6 +46,7 @@ const NetworkMap = () => {
   const [connections, setConnections] = useState<any[]>([]);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const previousTheoryPositions = useRef<Map<string, { x: number; y: number }>>(new Map());
+  const [isCreatingConnection, setIsCreatingConnection] = useState(false);
 
   // Get color for a theory based on its index
   const getTheoryColor = useCallback((theoryId: string) => {
@@ -145,6 +146,56 @@ const NetworkMap = () => {
       previousTheoryPositions.current.set(node.id, { x: node.position.x, y: node.position.y });
     }
   }, []);
+
+  // Handle new connections created by dragging
+  const handleConnect = useCallback(async (params: any) => {
+    // Only allow connections between theory nodes (not claims)
+    const sourceNode = nodes.find(n => n.id === params.source);
+    const targetNode = nodes.find(n => n.id === params.target);
+    
+    if (!sourceNode || !targetNode || sourceNode.type !== 'theory' || targetNode.type !== 'theory') {
+      return;
+    }
+
+    // Don't create duplicate connections
+    const existingConnection = connections.find(
+      (conn: any) => 
+        (conn.theory_a_id === params.source && conn.theory_b_id === params.target) ||
+        (conn.theory_a_id === params.target && conn.theory_b_id === params.source)
+    );
+
+    if (existingConnection) {
+      return;
+    }
+
+    setIsCreatingConnection(true);
+
+    try {
+      // Create the connection in the database
+      const { data, error } = await supabase
+        .from("theory_connections")
+        .insert({
+          theory_a_id: params.source,
+          theory_b_id: params.target,
+          connection_strength: 50, // Default strength
+          connection_type: "user_created",
+          user_id: user?.id,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      if (data) {
+        // Update local connections state
+        setConnections(prev => [...prev, data]);
+      }
+    } catch (error) {
+      console.error('Error creating connection:', error);
+    } finally {
+      setIsCreatingConnection(false);
+    }
+  }, [nodes, connections, user]);
 
   // Initialize or sync nodes when theories change (preserve positions)
   useEffect(() => {
@@ -377,16 +428,21 @@ const NetworkMap = () => {
             edges={edges}
             nodeTypes={nodeTypes}
             nodesDraggable={true}
-            nodesConnectable={false}
+            nodesConnectable={true}
             elementsSelectable={true}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onNodeDrag={handleNodeDrag}
             onNodeDragStart={handleNodeDragStart}
+            onConnect={handleConnect}
             fitView
             className="bg-background"
             defaultEdgeOptions={{
               type: 'smoothstep',
+            }}
+            connectionLineStyle={{
+              stroke: 'hsl(var(--primary))',
+              strokeWidth: 2,
             }}
           >
             <Background color="hsl(var(--border))" gap={16} />
