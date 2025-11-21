@@ -43,14 +43,22 @@ const TheoryNode = memo(({ data }: NodeProps) => {
       <Handle
         type="source"
         position={Position.Right}
-        className="!w-3 !h-3 !border-2 !bg-background"
-        style={{ borderColor: `hsl(${color || '220 70% 55%'})` }}
+        className="nodrag !w-4 !h-4 !border-2 !bg-card !rounded-full !cursor-crosshair"
+        style={{ 
+          borderColor: `hsl(${color || '220 70% 55%'})`,
+          boxShadow: `0 0 8px hsl(${color || '220 70% 55%'} / 0.5)`,
+        }}
+        isConnectable={true}
       />
       <Handle
         type="target"
         position={Position.Left}
-        className="!w-3 !h-3 !border-2 !bg-background"
-        style={{ borderColor: `hsl(${color || '220 70% 55%'})` }}
+        className="nodrag !w-4 !h-4 !border-2 !bg-card !rounded-full !cursor-crosshair"
+        style={{ 
+          borderColor: `hsl(${color || '220 70% 55%'})`,
+          boxShadow: `0 0 8px hsl(${color || '220 70% 55%'} / 0.5)`,
+        }}
+        isConnectable={true}
       />
       
 
